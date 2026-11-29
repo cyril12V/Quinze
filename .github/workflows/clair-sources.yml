@@ -15,5 +15,5 @@ jobs:
       - name: Le code de l'app lit les vraies sources
         run: |
           mkdir -p build
-          swiftc -parse-as-library -O Clair/Sources/Model.swift Clair/Sources/News.swift tools/clair/selftest.swift -o build/selftest
+          swiftc -parse-as-library -O Clair/Sources/Model.swift Clair/Sources/News.swift Clair/Sources/Plan.swift tools/clair/selftest.swift -o build/selftest
           ./build/selftest

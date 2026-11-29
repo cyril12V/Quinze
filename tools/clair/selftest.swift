@@ -32,6 +32,17 @@ struct SelfTest {
         }
         let history = await News.onThisDay()
         print("Ce jour-là : \(history.prefix(3).map { "\($0.year) \($0.text.prefix(50))" })")
+        let plan = SavingsPlan.start
+        let prices = await News.histories(plan.holdings.map(\.symbol))
+        for h in plan.holdings {
+            guard let p = prices[h.symbol] else { print("PLAN \(h.name) : pas de cours"); continue }
+            func pc(_ v: Double?) -> String { v.map { String(format: "%+.1f %%", $0) } ?? "?" }
+            print("PLAN \(h.name) \(p.price) \(p.currency) jour \(pc(p.day)) semaine \(pc(p.change(days: 7))) mois \(pc(p.change(days: 30))) an \(pc(p.change(days: 365))) (\(p.points.count) jours)")
+            let company = Company(id: h.id, name: h.name, query: h.query, symbol: h.symbol, about: h.about)
+            let news = await News.articles(about: company)
+            print("     \(news.count) nouvelles : \(news.prefix(2).map { "\($0.title.prefix(55)) (\($0.source))" })")
+        }
+        print("Recherche « nvidia » : \(await News.search("nvidia").prefix(3).map { "\($0.symbol) \($0.kind)" })")
         print("Entités : " + Clean.text("L&#xE9;gislatives&#xA0;: l&rsquo;Assembl&eacute;e &amp; le S&#233;nat <b>vote</b>"))
     }
 }

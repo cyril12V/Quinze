@@ -79,7 +79,12 @@ struct RootView: View {
                 .tag(4)
         }
         .sheet(item: $router.opened) { article in
-            NavigationStack { ArticleView(article: article) }
+            NavigationStack {
+                ArticleView(article: article)
+                    .toolbar {
+                        ToolbarItem(placement: .topBarLeading) { Button("Fermer") { router.opened = nil } }
+                    }
+            }
         }
         .task {
             if !UserDefaults.standard.bool(forKey: "asked.notifications") {

@@ -46,6 +46,15 @@ struct TodayView: View {
             async let d: Void = store.refreshHistory()
             _ = await (a, b, c, d)
         }
+        .task {
+            // Live: the front page reloads by itself every three minutes while it is on screen.
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(180))
+                guard !Task.isCancelled else { break }
+                await store.refresh("today", force: true)
+                await store.refreshMarkets()
+            }
+        }
         .navigationTitle("Aujourd'hui")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { SettingsButton() } }
@@ -178,6 +187,12 @@ struct RubricView: View {
         .task {
             await store.refresh(rubricID)
             if rubricID == "economy" { await store.refreshMarkets() }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(180))
+                guard !Task.isCancelled else { break }
+                await store.refresh(rubricID, force: true)
+                if rubricID == "economy" { await store.refreshMarkets() }
+            }
         }
         .navigationTitle(title)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { SettingsButton() } }

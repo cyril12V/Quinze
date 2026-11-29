@@ -81,9 +81,9 @@ struct SavingsPlan: Codable, Hashable, Sendable {
                 about: "Un ETF iShares qui achète d'un coup les 500 plus grandes entreprises américaines. « Acc » veut dire que les dividendes sont réinvestis automatiquement."),
         Holding(name: "Ethereum", symbol: "ETH-EUR", amount: 25, kind: .crypto, query: "Ethereum crypto",
                 about: "La deuxième cryptomonnaie : une blockchain qui fait tourner des programmes (contrats intelligents). Sa monnaie s'appelle l'ether."),
-        Holding(name: "Visa", symbol: "V", amount: 35, kind: .action, query: "Visa paiement carte",
+        Holding(name: "Visa", symbol: "V", amount: 35, kind: .action, query: "\"Visa Inc\" OR \"action Visa\" OR \"Visa et Mastercard\" OR \"Visa Mastercard\"",
                 about: "Le plus grand réseau de paiement par carte au monde : il touche une petite commission sur des milliards de paiements, sans prêter d'argent lui-même."),
-        Holding(name: "Physical Gold USD (Acc)", symbol: "PPFB.DE", amount: 50, kind: .etf, query: "\"cours de l'or\" OR \"prix de l'or\"",
+        Holding(name: "Physical Gold USD (Acc)", symbol: "PPFB.DE", amount: 50, kind: .etf, query: "\"cours de l'or\" OR \"prix de l'or\" OR \"once d'or\"",
                 about: "Un titre iShares adossé à de l'or physique gardé dans des coffres : il suit le prix de l'or, valeur refuge quand l'inquiétude monte.")
     ], day: 16)
 

@@ -16,7 +16,10 @@ struct SelfTest {
                 print("  [\(s.sources.count)] \(a.title) — \(a.source), \(a.date.formatted(date: .omitted, time: .shortened))\(a.image == nil ? "" : " 🖼")")
                 if !a.summary.isEmpty { print("      \(a.summary.prefix(110))") }
             }
-            let big = stories.filter { Date.now.timeIntervalSince($0.newest) < 3 * 3600 && $0.sources.count >= 3 }
+            let big = stories.filter { s in
+                let first = s.articles.map(\.date).min() ?? s.newest
+                return Date.now.timeIntervalSince(s.newest) < 3 * 3600 && Date.now.timeIntervalSince(first) < 8 * 3600 && s.sources.count >= 4
+            }
             print("  grosses infos maintenant : \(big.map { $0.lead.title.prefix(50) })")
         }
         for c in sources.companies.prefix(3) + sources.companies.suffix(6).prefix(2) {

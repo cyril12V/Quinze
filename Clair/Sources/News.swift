@@ -35,7 +35,28 @@ enum News {
 
     static func articles(of feed: Feed) async -> [Article] {
         guard let data = await data(feed.url) else { return [] }
-        return RSS.parse(data, defaultSource: feed.name, google: feed.google == true)
+        let list = RSS.parse(data, defaultSource: feed.name, google: feed.google == true)
+        return feed.trusted == true ? list.filter { trusted($0.source) } : list
+    }
+
+    /// Well-known French-language newsrooms, for the rubrics fed by Google Actualités.
+    private static let newsrooms = [
+        "le monde", "les echos", "le figaro", "liberation", "bfmtv", "franceinfo", "france info", "france 24", "france inter",
+        "france culture", "bfm", "le parisien", "ouest-france", "ouest france", "20 minutes", "l'express", "le point",
+        "l'obs", "challenges", "la tribune", "capital", "l'usine nouvelle", "courrier international", "rfi", "tf1",
+        "europe 1", "rtl", "le journal du dimanche", "le jdd", "la croix", "l'humanite", "mediapart", "huffpost",
+        "le huffington post", "public senat", "lcp", "la depeche", "sud ouest", "le telegramme", "la voix du nord",
+        "le progres", "le dauphine", "midi libre", "nice-matin", "numerama", "les numeriques", "01net", "frandroid",
+        "journal du geek", "siecle digital", "zdnet", "le monde informatique", "clubic", "presse-citron", "boursorama",
+        "zonebourse", "investir", "le revenu", "reuters", "afp", "euronews", "l'opinion", "marianne", "alternatives economiques",
+        "radio france", "franceinfo tv", "lci", "c news", "arte", "konbini", "usbek & rica", "korii", "maddyness",
+        "journal du net", "le temps", "rts", "rtbf", "le soir", "la presse"
+    ]
+
+    static func trusted(_ source: String) -> Bool {
+        let name = source.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "fr"))
+            .replacingOccurrences(of: "’", with: "'")
+        return newsrooms.contains { name == $0 || name.hasPrefix($0 + " ") || name.hasPrefix($0 + ".") || name.hasPrefix($0) && $0.count >= 5 }
     }
 
     /// Last news about a company (Google Actualités, three days).
@@ -93,9 +114,11 @@ enum News {
 
     private static func same(_ a: Set<String>, _ b: Set<String>) -> Bool {
         let common = a.intersection(b).count
-        guard common >= 2 else { return false }
-        let smaller = max(1, min(a.count, b.count))
-        return common >= 3 || Double(common) / Double(smaller) >= 0.5
+        let smaller = Double(max(1, min(a.count, b.count)))
+        if common >= 4 { return true }
+        if common == 3 { return Double(common) / smaller >= 0.4 }
+        if common == 2 { return smaller <= 4 && Double(common) / smaller >= 0.5 }
+        return false
     }
 
     // MARK: Markets

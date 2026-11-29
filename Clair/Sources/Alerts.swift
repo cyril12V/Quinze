@@ -89,15 +89,17 @@ enum Alerts {
         await planMornings(headlines: stories.prefix(3).map(\.lead.title))
     }
 
-    /// A story is big when at least three newspapers tell it within three hours, or when it is flagged « alerte ».
+    /// A story is big when it is new (first told less than eight hours ago, last less than three) and at least
+    /// four newspapers tell it, or when a newspaper flags it « alerte ».
     static func big(_ stories: [Story], now: Date) -> [Story] {
         stories.filter { story in
-            let fresh = now.timeIntervalSince(story.newest) < 3 * 3600
+            let first = story.articles.map(\.date).min() ?? story.newest
+            let fresh = now.timeIntervalSince(story.newest) < 3 * 3600 && now.timeIntervalSince(first) < 8 * 3600
             let flagged = story.articles.contains { a in
                 let t = a.title.uppercased()
                 return t.hasPrefix("ALERTE") || t.hasPrefix("URGENT") || t.hasPrefix("INFO FRANCEINFO")
             }
-            return fresh && (story.sources.count >= 3 || flagged)
+            return fresh && (story.sources.count >= 4 || flagged)
         }
     }
 
@@ -122,7 +124,7 @@ enum Alerts {
 
         let a = story.lead
         let content = UNMutableNotificationContent()
-        content.title = story.sources.count >= 3 ? "\(story.sources.count) journaux en parlent" : a.source
+        content.title = story.sources.count >= 4 ? "Grosse info · \(story.sources.count) journaux en parlent" : a.source
         content.body = a.title
         content.sound = .default
         content.userInfo = ["title": a.title, "summary": a.summary, "link": a.link.absoluteString, "source": a.source,

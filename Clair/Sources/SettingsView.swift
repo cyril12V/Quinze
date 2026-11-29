@@ -51,7 +51,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Notifications")
                 } footer: {
-                    Text("Une grosse info, c'est un sujet repris par au moins trois journaux en moins de trois heures (au plus 4 alertes par jour, jamais entre 22 h et 7 h). Sans serveur, l'iPhone regarde les infos quand iOS le permet : souvent plusieurs fois par heure, moins quand la batterie est faible.")
+                    Text("Une grosse info, c'est un sujet nouveau repris par au moins quatre journaux en quelques heures (au plus 4 alertes par jour, jamais entre 22 h et 7 h). Sans serveur, l'iPhone regarde les infos quand iOS le permet : souvent plusieurs fois par heure, moins quand la batterie est faible.")
                 }
                 .onChange(of: bigNews) { _, v in Alerts.bigNews = v }
                 .onChange(of: morning) { _, v in Alerts.morning = v; replan() }

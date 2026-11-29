@@ -1,56 +1,244 @@
 {
-  "version": 1,
+  "version": 2,
   "rubrics": [
-    { "id": "today", "title": "Aujourd'hui", "feeds": [
-      { "name": "franceinfo", "url": "https://www.francetvinfo.fr/titres.rss" },
-      { "name": "Le Monde", "url": "https://www.lemonde.fr/rss/une.xml" },
-      { "name": "Le Figaro", "url": "https://www.lefigaro.fr/rss/figaro_actualites.xml" },
-      { "name": "20 Minutes", "url": "https://www.20minutes.fr/feeds/rss-une.xml" },
-      { "name": "Google Actualités", "url": "https://news.google.com/rss?hl=fr&gl=FR&ceid=FR:fr", "google": true }
-    ]},
-    { "id": "economy", "title": "Économie", "feeds": [
-      { "name": "franceinfo", "url": "https://www.francetvinfo.fr/economie.rss" },
-      { "name": "Le Monde", "url": "https://www.lemonde.fr/economie/rss_full.xml" },
-      { "name": "Le Figaro", "url": "https://www.lefigaro.fr/rss/figaro_economie.xml" },
-      { "name": "Google Actualités", "url": "https://news.google.com/rss/search?q=%C3%A9conomie%20France%20when%3A2d&hl=fr&gl=FR&ceid=FR:fr", "google": true }
-    ]},
-    { "id": "politics", "title": "Politique", "feeds": [
-      { "name": "franceinfo", "url": "https://www.francetvinfo.fr/politique.rss" },
-      { "name": "Le Monde", "url": "https://www.lemonde.fr/politique/rss_full.xml" },
-      { "name": "Le Figaro", "url": "https://www.lefigaro.fr/rss/figaro_politique.xml" }
-    ]},
-    { "id": "world", "title": "Monde", "feeds": [
-      { "name": "franceinfo", "url": "https://www.francetvinfo.fr/monde.rss" },
-      { "name": "Le Monde", "url": "https://www.lemonde.fr/international/rss_full.xml" }
-    ]},
-    { "id": "tech", "title": "Tech", "feeds": [
-      { "name": "Le Monde Pixels", "url": "https://www.lemonde.fr/pixels/rss_full.xml" },
-      { "name": "Google Actualités", "url": "https://news.google.com/rss/search?q=intelligence%20artificielle%20when%3A2d&hl=fr&gl=FR&ceid=FR:fr", "google": true }
-    ]}
+    {
+      "id": "today",
+      "title": "Aujourd'hui",
+      "feeds": [
+        {
+          "name": "franceinfo",
+          "url": "https://www.francetvinfo.fr/titres.rss"
+        },
+        {
+          "name": "Le Monde",
+          "url": "https://www.lemonde.fr/rss/une.xml"
+        },
+        {
+          "name": "Le Figaro",
+          "url": "https://www.lefigaro.fr/rss/figaro_actualites.xml"
+        },
+        {
+          "name": "20 Minutes",
+          "url": "https://www.20minutes.fr/feeds/rss-une.xml"
+        },
+        {
+          "name": "Google Actualités",
+          "url": "https://news.google.com/rss?hl=fr&gl=FR&ceid=FR:fr",
+          "google": true,
+          "trusted": true
+        }
+      ]
+    },
+    {
+      "id": "economy",
+      "title": "Économie",
+      "feeds": [
+        {
+          "name": "franceinfo",
+          "url": "https://www.francetvinfo.fr/economie.rss"
+        },
+        {
+          "name": "Le Monde",
+          "url": "https://www.lemonde.fr/economie/rss_full.xml"
+        },
+        {
+          "name": "Le Figaro",
+          "url": "https://www.lefigaro.fr/rss/figaro_economie.xml"
+        },
+        {
+          "name": "Google Actualités",
+          "url": "https://news.google.com/rss/search?q=%C3%A9conomie%20France%20when%3A2d&hl=fr&gl=FR&ceid=FR:fr",
+          "google": true,
+          "trusted": true
+        }
+      ]
+    },
+    {
+      "id": "politics",
+      "title": "Politique",
+      "feeds": [
+        {
+          "name": "franceinfo",
+          "url": "https://www.francetvinfo.fr/politique.rss"
+        },
+        {
+          "name": "Le Monde",
+          "url": "https://www.lemonde.fr/politique/rss_full.xml"
+        },
+        {
+          "name": "Le Figaro",
+          "url": "https://www.lefigaro.fr/rss/figaro_politique.xml"
+        }
+      ]
+    },
+    {
+      "id": "world",
+      "title": "Monde",
+      "feeds": [
+        {
+          "name": "franceinfo",
+          "url": "https://www.francetvinfo.fr/monde.rss"
+        },
+        {
+          "name": "Le Monde",
+          "url": "https://www.lemonde.fr/international/rss_full.xml"
+        }
+      ]
+    },
+    {
+      "id": "tech",
+      "title": "Tech",
+      "feeds": [
+        {
+          "name": "Le Monde Pixels",
+          "url": "https://www.lemonde.fr/pixels/rss_full.xml"
+        },
+        {
+          "name": "Google Actualités",
+          "url": "https://news.google.com/rss/search?q=intelligence%20artificielle%20when%3A2d&hl=fr&gl=FR&ceid=FR:fr",
+          "google": true,
+          "trusted": true
+        }
+      ]
+    }
   ],
   "companies": [
-    { "id": "apple", "name": "Apple", "query": "Apple iPhone OR \"Apple\" entreprise", "symbol": "AAPL", "about": "iPhone, Mac, services" },
-    { "id": "microsoft", "name": "Microsoft", "query": "Microsoft", "symbol": "MSFT", "about": "Windows, cloud Azure, partenaire d'OpenAI" },
-    { "id": "nvidia", "name": "Nvidia", "query": "Nvidia", "symbol": "NVDA", "about": "puces pour l'intelligence artificielle" },
-    { "id": "alphabet", "name": "Google", "query": "Google OR Alphabet", "symbol": "GOOGL", "about": "Google, YouTube, Android" },
-    { "id": "amazon", "name": "Amazon", "query": "Amazon", "symbol": "AMZN", "about": "commerce en ligne, cloud AWS" },
-    { "id": "meta", "name": "Meta", "query": "Meta Facebook OR Instagram OR WhatsApp", "symbol": "META", "about": "Facebook, Instagram, WhatsApp" },
-    { "id": "tesla", "name": "Tesla", "query": "Tesla", "symbol": "TSLA", "about": "voitures électriques" },
-    { "id": "visa", "name": "Visa", "query": "\"Visa\" paiement OR carte", "symbol": "V", "about": "réseau de paiement par carte" },
-    { "id": "mastercard", "name": "Mastercard", "query": "Mastercard", "symbol": "MA", "about": "réseau de paiement par carte" },
-    { "id": "openai", "name": "OpenAI", "query": "OpenAI OR ChatGPT", "symbol": null, "about": "ChatGPT ; entreprise non cotée en Bourse" },
-    { "id": "anthropic", "name": "Anthropic", "query": "Anthropic OR \"Claude\" IA", "symbol": null, "about": "Claude ; entreprise non cotée en Bourse" },
-    { "id": "mistral", "name": "Mistral AI", "query": "\"Mistral AI\"", "symbol": null, "about": "IA française ; non cotée" },
-    { "id": "lvmh", "name": "LVMH", "query": "LVMH", "symbol": "MC.PA", "about": "luxe : Louis Vuitton, Dior, Moët" },
-    { "id": "totalenergies", "name": "TotalEnergies", "query": "TotalEnergies", "symbol": "TTE.PA", "about": "pétrole, gaz, électricité" },
-    { "id": "airbus", "name": "Airbus", "query": "Airbus", "symbol": "AIR.PA", "about": "avions" }
+    {
+      "id": "apple",
+      "name": "Apple",
+      "query": "Apple iPhone OR \"Apple\" entreprise",
+      "symbol": "AAPL",
+      "about": "iPhone, Mac, services"
+    },
+    {
+      "id": "microsoft",
+      "name": "Microsoft",
+      "query": "Microsoft",
+      "symbol": "MSFT",
+      "about": "Windows, cloud Azure, partenaire d'OpenAI"
+    },
+    {
+      "id": "nvidia",
+      "name": "Nvidia",
+      "query": "Nvidia",
+      "symbol": "NVDA",
+      "about": "puces pour l'intelligence artificielle"
+    },
+    {
+      "id": "alphabet",
+      "name": "Google",
+      "query": "Google OR Alphabet",
+      "symbol": "GOOGL",
+      "about": "Google, YouTube, Android"
+    },
+    {
+      "id": "amazon",
+      "name": "Amazon",
+      "query": "Amazon",
+      "symbol": "AMZN",
+      "about": "commerce en ligne, cloud AWS"
+    },
+    {
+      "id": "meta",
+      "name": "Meta",
+      "query": "Meta Facebook OR Instagram OR WhatsApp",
+      "symbol": "META",
+      "about": "Facebook, Instagram, WhatsApp"
+    },
+    {
+      "id": "tesla",
+      "name": "Tesla",
+      "query": "Tesla",
+      "symbol": "TSLA",
+      "about": "voitures électriques"
+    },
+    {
+      "id": "visa",
+      "name": "Visa",
+      "query": "\"Visa\" paiement OR carte",
+      "symbol": "V",
+      "about": "réseau de paiement par carte"
+    },
+    {
+      "id": "mastercard",
+      "name": "Mastercard",
+      "query": "Mastercard",
+      "symbol": "MA",
+      "about": "réseau de paiement par carte"
+    },
+    {
+      "id": "openai",
+      "name": "OpenAI",
+      "query": "OpenAI OR ChatGPT",
+      "symbol": null,
+      "about": "ChatGPT ; entreprise non cotée en Bourse"
+    },
+    {
+      "id": "anthropic",
+      "name": "Anthropic",
+      "query": "Anthropic OR \"Claude\" IA",
+      "symbol": null,
+      "about": "Claude ; entreprise non cotée en Bourse"
+    },
+    {
+      "id": "mistral",
+      "name": "Mistral AI",
+      "query": "\"Mistral AI\"",
+      "symbol": null,
+      "about": "IA française ; non cotée"
+    },
+    {
+      "id": "lvmh",
+      "name": "LVMH",
+      "query": "LVMH",
+      "symbol": "MC.PA",
+      "about": "luxe : Louis Vuitton, Dior, Moët"
+    },
+    {
+      "id": "totalenergies",
+      "name": "TotalEnergies",
+      "query": "TotalEnergies",
+      "symbol": "TTE.PA",
+      "about": "pétrole, gaz, électricité"
+    },
+    {
+      "id": "airbus",
+      "name": "Airbus",
+      "query": "Airbus",
+      "symbol": "AIR.PA",
+      "about": "avions"
+    }
   ],
   "markets": [
-    { "symbol": "^FCHI", "name": "CAC 40", "about": "les 40 grandes entreprises de la Bourse de Paris" },
-    { "symbol": "^GSPC", "name": "S&P 500", "about": "les 500 grandes entreprises américaines" },
-    { "symbol": "EURUSD=X", "name": "Euro / dollar", "about": "combien de dollars pour 1 euro" },
-    { "symbol": "BZ=F", "name": "Pétrole (Brent)", "about": "prix du baril, en dollars" },
-    { "symbol": "GC=F", "name": "Or", "about": "prix de l'once d'or, en dollars" },
-    { "symbol": "BTC-EUR", "name": "Bitcoin", "about": "en euros" }
+    {
+      "symbol": "^FCHI",
+      "name": "CAC 40",
+      "about": "les 40 grandes entreprises de la Bourse de Paris"
+    },
+    {
+      "symbol": "^GSPC",
+      "name": "S&P 500",
+      "about": "les 500 grandes entreprises américaines"
+    },
+    {
+      "symbol": "EURUSD=X",
+      "name": "Euro / dollar",
+      "about": "combien de dollars pour 1 euro"
+    },
+    {
+      "symbol": "BZ=F",
+      "name": "Pétrole (Brent)",
+      "about": "prix du baril, en dollars"
+    },
+    {
+      "symbol": "GC=F",
+      "name": "Or",
+      "about": "prix de l'once d'or, en dollars"
+    },
+    {
+      "symbol": "BTC-EUR",
+      "name": "Bitcoin",
+      "about": "en euros"
+    }
   ]
 }

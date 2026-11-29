@@ -7,6 +7,8 @@ struct Feed: Codable, Hashable, Sendable {
     let url: URL
     /// Google Actualités: the real newspaper is in each item's <source>.
     var google: Bool?
+    /// Keep only the well-known newspapers (Google brings everything, blogs included).
+    var trusted: Bool?
 }
 
 struct Rubric: Codable, Identifiable, Hashable, Sendable {
@@ -202,7 +204,7 @@ enum Clean {
     static func words(_ title: String) -> Set<String> {
         let folded = title.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "fr"))
         let parts = folded.components(separatedBy: CharacterSet.letters.union(.decimalDigits).inverted)
-        return Set(parts.filter { $0.count >= 4 && !stopWords.contains($0) })
+        return Set(parts.filter { $0.count >= 4 && !stopWords.contains($0) && !$0.allSatisfy(\.isNumber) })
     }
 
     private static let stopWords: Set<String> = [
@@ -211,7 +213,10 @@ enum Clean {
         "fait", "faire", "plus", "moins", "tres", "tout", "tous", "toute", "toutes", "comme", "mais", "donc", "alors",
         "quoi", "quel", "quelle", "quels", "quelles", "comment", "pourquoi", "selon", "encore", "deja", "aussi",
         "direct", "video", "info", "infos", "franceinfo", "monde", "figaro", "minutes", "actualite", "ainsi", "notre",
-        "votre", "contre", "veut", "peut", "doit", "va", "ont", "ete", "etait", "sera", "seront", "dont", "ceci"
+        "votre", "contre", "veut", "peut", "doit", "va", "ont", "ete", "etait", "sera", "seront", "dont", "ceci",
+        // Words of every other title in a rubric: they do not say that two articles tell the same event.
+        "presidentielle", "intelligence", "artificielle", "france", "francais", "francaise", "francaises",
+        "recit", "enquete", "analyse", "entretien", "tribune", "edito", "chronique", "economie", "politique"
     ]
 }
 

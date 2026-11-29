@@ -69,13 +69,15 @@ enum News {
             URLQueryItem(name: "ceid", value: "FR:fr")
         ]
         guard let url = components?.url else { return [] }
-        let feed = Feed(name: "Google Actualités", url: url, google: true)
+        let feed = Feed(name: "Google Actualités", url: url, google: true, trusted: company.trusted)
         return tidy(await articles(of: feed), maxAge: 4 * 86400)
     }
 
     /// Words that mark adverts and price pages rather than news.
     private static let noise = ["code promo", "bon plan", "black friday", "cours action", "cotation", "soldes",
-                                "meilleur prix", "à prix", "€ seulement", "promotion", "offre spéciale", "horoscope"]
+                                "meilleur prix", "à prix", "€ seulement", "promotion", "offre spéciale", "horoscope",
+                                "casino", "kyc", "bonus sans", "machine à sous", "paris sportifs", "convertir", " en eur |",
+                                "top 5", "top 10 des", "meilleurs sites", "code bonus"]
 
     static func tidy(_ list: [Article], maxAge: TimeInterval) -> [Article] {
         let limit = Date.now.addingTimeInterval(-maxAge)

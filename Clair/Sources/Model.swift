@@ -26,6 +26,8 @@ struct Company: Codable, Identifiable, Hashable, Sendable {
     let symbol: String?
     /// What it does, in a few words.
     let about: String
+    /// Keep only the well-known newsrooms (funds and gold: the others are mostly copied price pages).
+    var trusted: Bool?
 }
 
 struct Market: Codable, Identifiable, Hashable, Sendable {

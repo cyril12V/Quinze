@@ -60,7 +60,8 @@ final class Store {
         let news = await withTaskGroup(of: (String, [Article]).self) { group in
             for h in holdings {
                 group.addTask {
-                    let company = Company(id: h.id, name: h.name, query: h.query, symbol: h.symbol, about: h.about)
+                    let company = Company(id: h.id, name: h.name, query: h.query, symbol: h.symbol, about: h.about,
+                                          trusted: h.kind == .etf)
                     return (h.id, await News.articles(about: company))
                 }
             }
@@ -79,7 +80,8 @@ final class Store {
         guard !loading.contains(holding.id) else { return }
         loading.insert(holding.id)
         async let price = News.history(holding.symbol)
-        let company = Company(id: holding.id, name: holding.name, query: holding.query, symbol: holding.symbol, about: holding.about)
+        let company = Company(id: holding.id, name: holding.name, query: holding.query, symbol: holding.symbol,
+                              about: holding.about, trusted: holding.kind == .etf)
         let list = await News.articles(about: company)
         if let p = await price { histories[holding.symbol] = p }
         if !list.isEmpty { planNews[holding.id] = list }

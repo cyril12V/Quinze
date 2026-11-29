@@ -7,3 +7,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 tools/clair/check_sources.py
+  app-code:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Le code de l'app lit les vraies sources
+        run: |
+          mkdir -p build
+          swiftc -parse-as-library -O Clair/Sources/Model.swift Clair/Sources/News.swift tools/clair/selftest.swift -o build/selftest
+          ./build/selftest

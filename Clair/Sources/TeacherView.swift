@@ -24,7 +24,7 @@ struct TeacherView: View {
     }
 
     private var suggestions: [String] {
-        if let article {
+        if article != nil {
             return ["Explique-moi ce sujet comme si j'avais 15 ans", "Qui sont les acteurs, et que veulent-ils ?",
                     "Qu'est-ce que ça change pour moi ?", "Que s'est-il passé avant ?"]
         }

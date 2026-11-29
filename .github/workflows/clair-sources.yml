@@ -7,6 +7,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 tools/clair/check_sources.py
+      - run: python3 tools/clair/check_plan.py
   app-code:
     runs-on: macos-15
     steps:

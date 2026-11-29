@@ -520,6 +520,61 @@ final class Library {
         return song.id
     }
 
+    /// A chant that already exists, offered while typing the name of a new one.
+    struct Suggestion: Identifiable {
+        /// The copy to import: the one with the most sheets and texts.
+        let source: Entry
+        /// Every place where a chant of this name is.
+        let places: [String]
+        var id: UUID { source.id }
+        var title: String { source.song.title }
+    }
+
+    /// Existing chants whose name matches what is typed: names that start with it first, then names with a word
+    /// that starts with it, then names that contain it. One line per name.
+    func suggestions(for typed: String, limit: Int = 40) -> [Suggestion] {
+        let query = Self.titleKey(typed)
+        guard !query.isEmpty else { return [] }
+        var groups: [String: [Entry]] = [:]
+        var order: [String] = []
+        for period in periods {
+            for song in period.songs {
+                let key = Self.titleKey(song.title)
+                guard key.contains(query) else { continue }
+                if groups[key] == nil { order.append(key) }
+                groups[key, default: []].append(Entry(song: song, period: period))
+            }
+        }
+        func rank(_ key: String) -> Int {
+            if key.hasPrefix(query) { return 0 }
+            if key.split(separator: " ").contains(where: { $0.hasPrefix(query) }) { return 1 }
+            return 2
+        }
+        let sorted = order.sorted { a, b in
+            let ra = rank(a), rb = rank(b)
+            return ra != rb ? ra < rb : a < b
+        }
+        return sorted.prefix(limit).compactMap { key in
+            guard let entries = groups[key],
+                  let best = entries.max(by: { ($0.song.images.count * 10 + $0.song.texts.count) < ($1.song.images.count * 10 + $1.song.texts.count) })
+            else { return nil }
+            return Suggestion(source: best, places: entries.map(\.place))
+        }
+    }
+
+    /// New chant made from an existing one: same name, its texts copied, its sheets shared, and the two linked
+    /// (a sheet added later to one goes to the other).
+    @discardableResult
+    func addSong(copying sourceID: UUID, to periodID: UUID, inPart index: Int? = nil) -> UUID? {
+        guard let source = song(sourceID), let id = addSong(titled: source.title, to: periodID, inPart: index) else { return nil }
+        change(id) { song in
+            song.texts = source.texts.map { SongText(language: $0.language, body: $0.body) }
+            song.images = source.images
+        }
+        link(id, with: [sourceID])
+        return id
+    }
+
     func song(_ id: UUID) -> Song? {
         for period in periods {
             if let song = period.songs.first(where: { $0.id == id }) { return song }

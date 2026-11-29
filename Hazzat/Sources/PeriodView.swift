@@ -14,6 +14,9 @@ struct PeriodView: View {
     @State private var field2 = ""
     @State private var danger: Danger?
     @State private var edited: SongRef?
+    /// « Nouveau chant » : name with suggestions of the chants that already exist.
+    @State private var creating: NewSongRequest?
+    @State private var created: UUID?
 
     /// A name to type.
     enum Ask: Identifiable {
@@ -153,6 +156,15 @@ struct PeriodView: View {
             Text(item.message)
         }
         .sheet(item: $edited) { SongEditor(songID: $0.id).environment(library) }
+        .sheet(item: $creating, onDismiss: {
+            if let id = created {
+                created = nil
+                router.open(.song(id))
+            }
+        }) { request in
+            NewSongSheet(periodID: periodID, part: request.part, created: $created)
+                .environment(library)
+        }
     }
 
     // MARK: List
@@ -419,6 +431,10 @@ struct PeriodView: View {
     // MARK: Actions
 
     private func start(_ kind: Ask, text: String = "") {
+        if case .newSong(let part) = kind {
+            creating = NewSongRequest(part: part)
+            return
+        }
         field1 = text
         field2 = ""
         ask = kind
@@ -575,5 +591,122 @@ enum EditRow: Identifiable {
             }
         }
         return out
+    }
+}
+
+struct NewSongRequest: Identifiable {
+    let part: Int?
+    var id: String { "new-\(part ?? -1)" }
+}
+
+/// « Nouveau chant » : while the name is typed, the chants that already exist are offered. Picking one makes a
+/// copy here with its sheets and texts, linked to it; otherwise an empty chant is made with the name typed.
+struct NewSongSheet: View {
+    @Environment(Library.self) private var library
+    @Environment(\.dismiss) private var dismiss
+    let periodID: UUID
+    let part: Int?
+    @Binding var created: UUID?
+    @State private var name = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        let typed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let suggestions = library.suggestions(for: typed)
+        NavigationStack {
+            List {
+                Section {
+                    TextField("Nom du chant (ex. Niethnos)", text: $name)
+                        .font(.system(size: 18, weight: .semibold))
+                        .focused($focused)
+                        .submitLabel(.done)
+                        .autocorrectionDisabled()
+                        .onSubmit { if !typed.isEmpty { makeEmpty(typed) } }
+                    if !typed.isEmpty {
+                        Button { makeEmpty(typed) } label: {
+                            Label("Créer « \(typed) » (vide)", systemImage: "plus.circle.fill")
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(Palette.accent)
+                        }
+                    }
+                } footer: {
+                    if typed.isEmpty {
+                        Text("Tape la première lettre : les chants que tu as déjà s'affichent. Touche-en un pour reprendre ses feuilles et ses textes.")
+                    }
+                }
+                if !suggestions.isEmpty {
+                    Section {
+                        ForEach(suggestions) { suggestion in
+                            Button { copy(suggestion) } label: { row(suggestion) }
+                                .buttonStyle(.plain)
+                        }
+                    } header: {
+                        Text("Déjà dans tes chants")
+                    } footer: {
+                        Text("Le chant ajouté ici reprend les feuilles et les textes, et reste lié : une feuille ajoutée plus tard à l'un ira dans l'autre. Tu peux le délier dans « Modifier le chant ».")
+                    }
+                } else if !typed.isEmpty {
+                    Section {
+                        Text("Aucun chant de ce nom pour l'instant.")
+                            .font(.system(size: 14))
+                            .foregroundStyle(Palette.muted)
+                    }
+                }
+            }
+            .navigationTitle("Nouveau chant")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) { Button("Annuler") { dismiss() } }
+            }
+            .onAppear { focused = true }
+        }
+        .tint(Palette.accent)
+        .presentationDetents([.large])
+    }
+
+    private func row(_ suggestion: Library.Suggestion) -> some View {
+        let song = suggestion.source.song
+        let others = suggestion.places.count - 1
+        let place = suggestion.source.place + (others > 0 ? " · +\(others)" : "")
+        let languages = song.texts.map(\.language.label)
+        return HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(suggestion.title)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(Palette.ink)
+                Text(place)
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(Palette.muted)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            VStack(alignment: .trailing, spacing: 3) {
+                if !song.images.isEmpty {
+                    Label("\(song.images.count)", systemImage: "photo.on.rectangle")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Palette.ink)
+                }
+                if !languages.isEmpty {
+                    Text(languages.joined(separator: ", "))
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(Palette.accent)
+                        .lineLimit(1)
+                }
+                if song.images.isEmpty && languages.isEmpty {
+                    Text("Vide").font(.system(size: 11.5)).foregroundStyle(Palette.muted)
+                }
+            }
+        }
+        .contentShape(Rectangle())
+    }
+
+    private func makeEmpty(_ title: String) {
+        created = library.addSong(titled: title, to: periodID, inPart: part)
+        dismiss()
+    }
+
+    private func copy(_ suggestion: Library.Suggestion) {
+        created = library.addSong(copying: suggestion.source.id, to: periodID, inPart: part)
+        dismiss()
     }
 }

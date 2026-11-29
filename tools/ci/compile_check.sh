@@ -29,6 +29,12 @@ xcodebuild build -project Quinze.xcodeproj -scheme Hazzat -configuration Debug \
   CODE_SIGNING_ALLOWED=NO 2>&1 | tee -a build/compile.log
 hazzat=${PIPESTATUS[0]}
 [ "$status" -ne 0 ] || status=$hazzat
+# Clair (l'actu expliquée) : app indépendante.
+xcodebuild build -project Quinze.xcodeproj -scheme Clair -configuration Debug \
+  -destination 'generic/platform=iOS Simulator' -derivedDataPath build/DerivedData \
+  CODE_SIGNING_ALLOWED=NO 2>&1 | tee -a build/compile.log
+clair=${PIPESTATUS[0]}
+[ "$status" -ne 0 ] || status=$clair
 
 errors=$(grep -E "^/.*: error: " build/compile.log | sed 's#^.*/Quinze/Quinze/##; s#^/Users/runner/work/[^/]*/[^/]*/##' | sort -u)
 count=$(printf '%s' "$errors" | grep -c . || true)

@@ -49,6 +49,7 @@ platform :ios do
         "#{prefix}.nofri.widget" => ["Nofri Widget", [cap::APP_GROUPS]]
       }
     end
+    targets = { "#{prefix}.clair" => ["Clair", []] } if ENV["APP"].to_s == "Clair"
     if ENV["APP"].to_s == "Hazzat"
       targets = {
         "#{prefix}.hazzat" => ["Hazzat", []],

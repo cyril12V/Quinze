@@ -1,0 +1,9 @@
+name: Clair — vérifier les sources
+on:
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/clair/check_sources.py

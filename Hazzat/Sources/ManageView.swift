@@ -66,7 +66,6 @@ struct SongEditor: View {
                     }
                     .onMove { draft.images.move(fromOffsets: $0, toOffset: $1) }
                     .onDelete { offsets in
-                        for i in offsets { library.removeImageFile(draft.images[i]) }
                         draft.images.remove(atOffsets: offsets)
                     }
                     let addTitle = importing ? "Ajout en cours…" : "Ajouter des photos (plusieurs d'un coup)"
@@ -117,6 +116,7 @@ struct SongEditor: View {
                 } footer: {
                     Text("Autant de textes que tu veux. Ils s'affichent en onglets sur la page du chant.")
                 }
+                linksSection
                 Section {
                     Toggle("Dans mes favoris", isOn: $draft.favorite)
                         .tint(Palette.accent)
@@ -172,6 +172,58 @@ struct SongEditor: View {
                 .ignoresSafeArea()
             }
         }
+    }
+
+    /// The same chant in other periods: linked ones receive every sheet added here.
+    @ViewBuilder private var linksSection: some View {
+        let linked = library.linked(to: songID)
+        let namesakes = library.namesakes(of: songID)
+        if !linked.isEmpty || !namesakes.isEmpty {
+            Section {
+                ForEach(linked) { entry in
+                    Label(entry.place, systemImage: "link")
+                        .foregroundStyle(Palette.ink)
+                }
+                if !linked.isEmpty {
+                    Button("Délier ce chant", role: .destructive) {
+                        library.unlink(songID)
+                        refreshFromLibrary()
+                    }
+                }
+                ForEach(namesakes) { entry in
+                    Button {
+                        library.link(songID, with: [entry.id])
+                        refreshFromLibrary()
+                    } label: {
+                        Label("Lier avec \(entry.place)", systemImage: "plus.circle")
+                            .foregroundStyle(Palette.ink)
+                    }
+                }
+                if namesakes.count > 1 {
+                    Button {
+                        library.link(songID, with: namesakes.map(\.id))
+                        refreshFromLibrary()
+                    } label: {
+                        Label("Lier avec les \(namesakes.count)", systemImage: "link.badge.plus")
+                            .foregroundStyle(Palette.accent)
+                    }
+                }
+            } header: {
+                Text("Le même chant ailleurs")
+            } footer: {
+                Text(linked.isEmpty
+                     ? "Chants du même nom dans d'autres périodes. Liés, ils partagent leurs feuilles : chaque feuille ajoutée à l'un va dans tous. Retirer une feuille ne la retire que d'ici."
+                     : "Chaque feuille ajoutée ici va aussi dans ces chants. Retirer une feuille ne la retire que d'ici.")
+            }
+        }
+    }
+
+    /// Linking changes the sheets: take them back so that this screen does not overwrite them.
+    private func refreshFromLibrary() {
+        guard let saved = library.song(songID) else { return }
+        draft.images = saved.images
+        draft.link = saved.link
+        draft.linkAsked = saved.linkAsked
     }
 
     private func persist() {

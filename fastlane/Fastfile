@@ -49,7 +49,12 @@ platform :ios do
         "#{prefix}.nofri.widget" => ["Nofri Widget", [cap::APP_GROUPS]]
       }
     end
-    targets = { "#{prefix}.hazzat" => ["Hazzat", []] } if ENV["APP"].to_s == "Hazzat"
+    if ENV["APP"].to_s == "Hazzat"
+      targets = {
+        "#{prefix}.hazzat" => ["Hazzat", []],
+        "#{prefix}.hazzat.widget" => ["Hazzat Widget", []]
+      }
+    end
     Spaceship::ConnectAPI.token = Spaceship::ConnectAPI::Token.from(hash: asc_api_key)
 
     begin

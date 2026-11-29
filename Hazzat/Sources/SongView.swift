@@ -19,6 +19,11 @@ struct SongView: View {
     @State private var confirmDelete = false
     @State private var confirmRemovePage = false
     @State private var writing: TextDraft?
+    /// Chants of the same name elsewhere, offered after a sheet is added.
+    @State private var namesakes: [Library.Entry] = []
+    @State private var askShare = false
+    /// Short message at the bottom (« Feuilles ajoutées aussi dans… »).
+    @State private var notice: String?
 
     /// What the page shows: the hazzat sheets, or one of the texts.
     enum Mode: Hashable {
@@ -82,11 +87,53 @@ struct SongView: View {
             }
             Button("Annuler", role: .cancel) {}
         } message: {
-            Text("Ses feuilles et ses textes seront effacés du téléphone.")
+            Text(library.linked(to: currentID).isEmpty
+                 ? "Ses feuilles et ses textes seront effacés du téléphone."
+                 : "Ses textes seront effacés ; ses feuilles restent dans les chants liés.")
         }
         .confirmationDialog("Retirer cette feuille ?", isPresented: $confirmRemovePage, titleVisibility: .visible) {
             Button("Retirer la feuille \(page + 1)", role: .destructive) { removeCurrentPage() }
             Button("Annuler", role: .cancel) {}
+        } message: {
+            if !library.linked(to: currentID).isEmpty {
+                Text("Elle est retirée de ce chant seulement : les chants liés la gardent.")
+            }
+        }
+        .confirmationDialog("Le même chant est ailleurs", isPresented: $askShare, titleVisibility: .visible) {
+            Button(namesakes.count == 1 ? "Ajouter aussi dans ce chant" : "Ajouter aussi dans ces \(namesakes.count) chants") {
+                let places = library.link(currentID, with: namesakes.map(\.id))
+                show(places)
+            }
+            Button("Seulement ici", role: .cancel) { library.markLinkAsked(currentID) }
+        } message: {
+            let title = library.song(currentID)?.title ?? ""
+            Text("« \(title) » existe aussi dans : \(namesakes.map(\.place).joined(separator: ", ")).\n\nSi tu les lies, ils reçoivent les feuilles de ce chant, et chaque feuille ajoutée ensuite ira dans tous. Tu peux délier un chant dans « Modifier le chant ».")
+        }
+        .overlay(alignment: .bottom) {
+            if let notice {
+                Text(notice)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 11)
+                    .background(Palette.ink, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 96)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .onTapGesture { withAnimation { self.notice = nil } }
+            }
+        }
+    }
+
+    /// « Feuilles ajoutées aussi dans : Kiahk · Messe, Nativité », for a few seconds.
+    private func show(_ places: [String]) {
+        guard !places.isEmpty else { return }
+        let text = "Feuilles ajoutées aussi dans : " + places.joined(separator: ", ")
+        withAnimation { notice = text }
+        Task {
+            try? await Task.sleep(for: .seconds(4))
+            if notice == text { withAnimation { notice = nil } }
         }
     }
 
@@ -312,9 +359,18 @@ struct SongView: View {
     private func addSheets(_ names: [String]) {
         guard !names.isEmpty else { return }
         let before = library.song(currentID)?.images.count ?? 0
-        library.addImages(names, to: currentID)
+        let places = library.addImages(names, to: currentID)
         choice = .sheets
         page = before
+        if !places.isEmpty {
+            show(places)
+        } else if let song = library.song(currentID), song.link == nil, !song.linkAsked {
+            let others = library.namesakes(of: currentID)
+            if !others.isEmpty {
+                namesakes = others
+                askShare = true
+            }
+        }
     }
 
     private func removeCurrentPage() {

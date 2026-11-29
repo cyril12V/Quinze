@@ -54,6 +54,10 @@ struct Song: Identifiable, Codable, Hashable, Sendable {
     var images: [String] = []
     /// In « Favoris ».
     var favorite = false
+    /// Chants that are the same in several periods share this value: a sheet added to one goes to all.
+    var link: UUID?
+    /// The question « add it to the chants of the same name too? » was answered for this chant.
+    var linkAsked = false
 
     init(title: String, section: String = "") {
         self.title = title
@@ -70,6 +74,8 @@ struct Song: Identifiable, Codable, Hashable, Sendable {
         text = try c.decodeIfPresent(String.self, forKey: .text) ?? ""
         images = try c.decodeIfPresent([String].self, forKey: .images) ?? []
         favorite = try c.decodeIfPresent(Bool.self, forKey: .favorite) ?? false
+        link = try c.decodeIfPresent(UUID.self, forKey: .link)
+        linkAsked = try c.decodeIfPresent(Bool.self, forKey: .linkAsked) ?? false
         texts = try c.decodeIfPresent([SongText].self, forKey: .texts) ?? []
         if texts.isEmpty && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             texts = [SongText(language: .franco, body: text)]
@@ -331,9 +337,10 @@ final class Library {
     /// Removes a period with all its chants and their sheets.
     func deletePeriod(_ id: UUID) {
         guard let i = periods.firstIndex(where: { $0.id == id }) else { return }
-        for song in periods[i].songs { removeFiles(of: song) }
+        let files = periods[i].songs.flatMap(\.images)
         periods.remove(at: i)
         save()
+        deleteUnused(files)
     }
 
     func movePeriods(from source: IndexSet, to destination: Int) {
@@ -472,8 +479,11 @@ final class Library {
         if keepSongs {
             for j in range { periods[p].songs[j].section = "" }
         } else {
-            for j in range { removeFiles(of: periods[p].songs[j]) }
+            let files = range.flatMap { periods[p].songs[$0].images }
             periods[p].songs.removeSubrange(range)
+            save()
+            deleteUnused(files)
+            return
         }
         save()
     }
@@ -549,6 +559,17 @@ final class Library {
     func update(_ song: Song, in periodID: UUID) {
         guard let from = periods.firstIndex(where: { $0.songs.contains { $0.id == song.id } }),
               let at = periods[from].songs.firstIndex(where: { $0.id == song.id }) else { return }
+        let old = periods[from].songs[at]
+        // The editor never changes the links: keep the ones saved (they may have changed since it opened).
+        var song = song
+        song.link = old.link
+        song.linkAsked = old.linkAsked
+        let added = song.images.filter { !old.images.contains($0) }
+        let removed = old.images.filter { !song.images.contains($0) }
+        defer {
+            if !added.isEmpty { shareImages(added, from: song.id) }
+            if !removed.isEmpty { deleteUnused(removed) }
+        }
         if periods[from].id == periodID {
             periods[from].songs[at] = song
         } else if let to = periods.firstIndex(where: { $0.id == periodID }) {
@@ -595,11 +616,13 @@ final class Library {
     /// Removes chants (anywhere) with their sheets.
     func deleteSongs(_ ids: Set<UUID>) {
         guard !ids.isEmpty else { return }
+        var files: [String] = []
         for i in periods.indices {
-            for song in periods[i].songs where ids.contains(song.id) { removeFiles(of: song) }
+            for song in periods[i].songs where ids.contains(song.id) { files += song.images }
             periods[i].songs.removeAll { ids.contains($0.id) }
         }
         save()
+        deleteUnused(files)
     }
 
     /// Moves chants, in their order, to the end of a part of a period (a new part when it does not exist yet).
@@ -690,23 +713,126 @@ final class Library {
         }
     }
 
-    /// Adds sheets, in this order, after the ones the chant already has.
-    func addImages(_ names: [String], to id: UUID) {
-        guard !names.isEmpty else { return }
+    /// Adds sheets, in this order, after the ones the chant already has, and to the chants linked with it.
+    /// Returns where else they were added (« Kiahk · Messe »…).
+    @discardableResult
+    func addImages(_ names: [String], to id: UUID) -> [String] {
+        guard !names.isEmpty else { return [] }
         change(id) { $0.images.append(contentsOf: names) }
+        return shareImages(names, from: id)
+    }
+
+    /// Gives these sheets to every chant linked with this one (a sheet file is shared, never copied).
+    @discardableResult
+    private func shareImages(_ names: [String], from id: UUID) -> [String] {
+        guard let link = song(id)?.link else { return [] }
+        var places: [String] = []
+        for i in periods.indices {
+            for j in periods[i].songs.indices where periods[i].songs[j].link == link && periods[i].songs[j].id != id {
+                let missing = names.filter { !periods[i].songs[j].images.contains($0) }
+                guard !missing.isEmpty else { continue }
+                periods[i].songs[j].images += missing
+                places.append(Entry(song: periods[i].songs[j], period: periods[i]).place)
+            }
+        }
+        if !places.isEmpty { save() }
+        return places
+    }
+
+    /// Simple form of a name, to find the same chant elsewhere: no accents, no capitals, no punctuation.
+    static func titleKey(_ title: String) -> String {
+        let folded = title.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "fr"))
+        return folded.components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }.joined(separator: " ")
+    }
+
+    /// Chants with the same name in other places, not linked with this one yet.
+    func namesakes(of id: UUID) -> [Entry] {
+        guard let base = song(id) else { return [] }
+        let key = Self.titleKey(base.title)
+        guard !key.isEmpty else { return [] }
+        return periods.flatMap { period in
+            period.songs
+                .filter { $0.id != id && Self.titleKey($0.title) == key && ($0.link == nil || $0.link != base.link) }
+                .map { Entry(song: $0, period: period) }
+        }
+    }
+
+    /// The chants linked with this one (without itself).
+    func linked(to id: UUID) -> [Entry] {
+        guard let link = song(id)?.link else { return [] }
+        return periods.flatMap { period in
+            period.songs.filter { $0.link == link && $0.id != id }.map { Entry(song: $0, period: period) }
+        }
+    }
+
+    /// Links a chant with others: from now on a sheet added to one goes to all. Each of them receives at once
+    /// the sheets of the others that it does not have yet. Returns the other places that got sheets.
+    @discardableResult
+    func link(_ id: UUID, with others: [UUID]) -> [String] {
+        guard song(id) != nil, !others.isEmpty else { return [] }
+        // Chants already linked with one of them come along.
+        let joined = Set(([id] + others).compactMap { self.song($0)?.link })
+        let link = joined.first ?? UUID()
+        let group = Set(others + [id])
+        var members: [(Int, Int)] = []
+        for i in periods.indices {
+            for j in periods[i].songs.indices {
+                let other = periods[i].songs[j]
+                if group.contains(other.id) || other.link.map(joined.contains) == true { members.append((i, j)) }
+            }
+        }
+        // All the sheets of the group: this chant's first, then the others', each once.
+        var union = song(id)?.images ?? []
+        for (i, j) in members {
+            for name in periods[i].songs[j].images where !union.contains(name) { union.append(name) }
+        }
+        var places: [String] = []
+        for (i, j) in members {
+            periods[i].songs[j].link = link
+            periods[i].songs[j].linkAsked = true
+            let missing = union.filter { !periods[i].songs[j].images.contains($0) }
+            guard !missing.isEmpty else { continue }
+            periods[i].songs[j].images += missing
+            if periods[i].songs[j].id != id { places.append(Entry(song: periods[i].songs[j], period: periods[i]).place) }
+        }
+        save()
+        return places
+    }
+
+    /// The chant stops sharing its new sheets (the sheets it already has stay).
+    func unlink(_ id: UUID) {
+        change(id) {
+            $0.link = nil
+            $0.linkAsked = true
+        }
+        // A link left with a single chant means nothing any more.
+        let alone = Dictionary(grouping: periods.flatMap(\.songs).compactMap(\.link), by: { $0 }).filter { $0.value.count == 1 }.keys
+        guard !alone.isEmpty else { return }
+        for i in periods.indices {
+            for j in periods[i].songs.indices where periods[i].songs[j].link.map(alone.contains) == true {
+                periods[i].songs[j].link = nil
+            }
+        }
+        save()
+    }
+
+    /// The question was answered « only here »: it is not asked again for this chant.
+    func markLinkAsked(_ id: UUID) {
+        change(id) { $0.linkAsked = true }
     }
 
     func removeImage(_ name: String, from id: UUID) {
         change(id) { $0.images.removeAll { $0 == name } }
-        removeImageFile(name)
+        deleteUnused([name])
     }
 
-    func removeImageFile(_ name: String) {
-        try? FileManager.default.removeItem(at: Self.imageURL(name))
-    }
-
-    private func removeFiles(of song: Song) {
-        for name in song.images { removeImageFile(name) }
+    /// Deletes sheet files that no chant uses any more (a file can be shared by linked chants).
+    func deleteUnused(_ names: [String]) {
+        guard !names.isEmpty else { return }
+        let used = Set(periods.flatMap { $0.songs.flatMap(\.images) })
+        for name in Set(names) where !used.contains(name) {
+            try? FileManager.default.removeItem(at: Self.imageURL(name))
+        }
     }
 
     // MARK: Profile photo

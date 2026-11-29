@@ -17,6 +17,8 @@ struct PeriodView: View {
     /// « Nouveau chant » : name with suggestions of the chants that already exist.
     @State private var creating: NewSongRequest?
     @State private var created: UUID?
+    /// « Renommer » : the same list of existing chants.
+    @State private var renaming: SongRef?
 
     /// A name to type.
     enum Ask: Identifiable {
@@ -165,6 +167,7 @@ struct PeriodView: View {
             NewSongSheet(periodID: periodID, part: request.part, created: $created)
                 .environment(library)
         }
+        .sheet(item: $renaming) { RenameSongSheet(songID: $0.id).environment(library) }
     }
 
     // MARK: List
@@ -435,6 +438,10 @@ struct PeriodView: View {
             creating = NewSongRequest(part: part)
             return
         }
+        if case .renameSong(let id) = kind {
+            renaming = SongRef(id: id)
+            return
+        }
         field1 = text
         field2 = ""
         ask = kind
@@ -637,7 +644,7 @@ struct NewSongSheet: View {
                 if !suggestions.isEmpty {
                     Section {
                         ForEach(suggestions) { suggestion in
-                            Button { copy(suggestion) } label: { row(suggestion) }
+                            Button { copy(suggestion) } label: { SuggestionRow(suggestion: suggestion) }
                                 .buttonStyle(.plain)
                         }
                     } header: {
@@ -664,12 +671,27 @@ struct NewSongSheet: View {
         .presentationDetents([.large])
     }
 
-    private func row(_ suggestion: Library.Suggestion) -> some View {
+    private func makeEmpty(_ title: String) {
+        created = library.addSong(titled: title, to: periodID, inPart: part)
+        dismiss()
+    }
+
+    private func copy(_ suggestion: Library.Suggestion) {
+        created = library.addSong(copying: suggestion.source.id, to: periodID, inPart: part)
+        dismiss()
+    }
+}
+
+/// One existing chant in the list: name, where it is, how many sheets, which texts.
+struct SuggestionRow: View {
+    let suggestion: Library.Suggestion
+
+    var body: some View {
         let song = suggestion.source.song
         let others = suggestion.places.count - 1
         let place = suggestion.source.place + (others > 0 ? " · +\(others)" : "")
         let languages = song.texts.map(\.language.label)
-        return HStack(spacing: 12) {
+        HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(suggestion.title)
                     .font(.system(size: 16, weight: .semibold))
@@ -699,14 +721,75 @@ struct NewSongSheet: View {
         }
         .contentShape(Rectangle())
     }
+}
 
-    private func makeEmpty(_ title: String) {
-        created = library.addSong(titled: title, to: periodID, inPart: part)
+/// « Renommer le chant » : the same list as for a new chant. Picking one gives this chant its name and the texts
+/// it lacks, and links the two: they share all their sheets from then on.
+struct RenameSongSheet: View {
+    @Environment(Library.self) private var library
+    @Environment(\.dismiss) private var dismiss
+    let songID: UUID
+    @State private var name = ""
+    @State private var loaded = false
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        let typed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let suggestions = library.suggestions(for: typed, excluding: songID)
+        NavigationStack {
+            List {
+                Section {
+                    TextField("Nom du chant", text: $name)
+                        .font(.system(size: 18, weight: .semibold))
+                        .focused($focused)
+                        .submitLabel(.done)
+                        .autocorrectionDisabled()
+                        .onSubmit { rename(typed) }
+                } footer: {
+                    Text("Les chants que tu as déjà s'affichent en dessous. Touche-en un pour reprendre son nom, ses feuilles et ses textes ; sinon « OK » garde juste le nom tapé.")
+                }
+                if !suggestions.isEmpty {
+                    Section {
+                        ForEach(suggestions) { suggestion in
+                            Button { adopt(suggestion) } label: { SuggestionRow(suggestion: suggestion) }
+                                .buttonStyle(.plain)
+                        }
+                    } header: {
+                        Text("Déjà dans tes chants")
+                    } footer: {
+                        Text("Ce chant prend son nom et les textes qui lui manquent, et les deux restent liés : une feuille ajoutée à l'un ira dans l'autre. Tu peux le délier dans « Modifier le chant ».")
+                    }
+                }
+            }
+            .navigationTitle("Renommer le chant")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) { Button("Annuler") { dismiss() } }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("OK") { rename(typed) }
+                        .font(.system(size: 16, weight: .bold))
+                        .disabled(typed.isEmpty)
+                }
+            }
+            .onAppear {
+                guard !loaded else { return }
+                loaded = true
+                name = library.song(songID)?.title ?? ""
+                focused = true
+            }
+        }
+        .tint(Palette.accent)
+        .presentationDetents([.large])
+    }
+
+    private func rename(_ title: String) {
+        guard !title.isEmpty else { return }
+        library.renameSong(songID, to: title)
         dismiss()
     }
 
-    private func copy(_ suggestion: Library.Suggestion) {
-        created = library.addSong(copying: suggestion.source.id, to: periodID, inPart: part)
+    private func adopt(_ suggestion: Library.Suggestion) {
+        library.adopt(songID, from: suggestion.source.id)
         dismiss()
     }
 }

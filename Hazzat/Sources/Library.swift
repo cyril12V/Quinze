@@ -532,13 +532,16 @@ final class Library {
 
     /// Existing chants whose name matches what is typed: names that start with it first, then names with a word
     /// that starts with it, then names that contain it. One line per name.
-    func suggestions(for typed: String, limit: Int = 40) -> [Suggestion] {
+    /// When a chant is renamed, `excluding` leaves out that chant and the ones already linked with it.
+    func suggestions(for typed: String, excluding id: UUID? = nil, limit: Int = 40) -> [Suggestion] {
         let query = Self.titleKey(typed)
         guard !query.isEmpty else { return [] }
+        let ownLink = id.flatMap { song($0)?.link }
         var groups: [String: [Entry]] = [:]
         var order: [String] = []
         for period in periods {
             for song in period.songs {
+                if let id, song.id == id || (ownLink != nil && song.link == ownLink) { continue }
                 let key = Self.titleKey(song.title)
                 guard key.contains(query) else { continue }
                 if groups[key] == nil { order.append(key) }
@@ -573,6 +576,23 @@ final class Library {
         }
         link(id, with: [sourceID])
         return id
+    }
+
+    /// A chant being renamed takes the name of an existing one and the texts it lacks (one per language), and the
+    /// two are linked: from now on they share all their sheets. Returns what this chant gained.
+    @discardableResult
+    func adopt(_ id: UUID, from sourceID: UUID) -> (sheets: Int, texts: Int) {
+        guard id != sourceID, let source = song(sourceID), let before = song(id) else { return (0, 0) }
+        change(id) { song in
+            song.title = source.title
+            let have = Set(song.texts.map(\.language))
+            song.texts += source.texts
+                .filter { !have.contains($0.language) }
+                .map { SongText(language: $0.language, body: $0.body) }
+        }
+        link(id, with: [sourceID])
+        let after = song(id) ?? before
+        return (after.images.count - before.images.count, after.texts.count - before.texts.count)
     }
 
     func song(_ id: UUID) -> Song? {

@@ -18,12 +18,34 @@ struct SongEditor: View {
     @State private var importing = false
     @State private var scanning = false
     @State private var writing: TextDraft?
+    @FocusState private var naming: Bool
+    /// The name when the screen opened (or after taking another chant's): the list shows once it is changed.
+    @State private var startTitle = ""
+    @State private var adopted: String?
 
     var body: some View {
+        let showList = naming || Library.titleKey(draft.title) != Library.titleKey(startTitle)
+        let suggestions = showList ? library.suggestions(for: draft.title, excluding: songID, limit: 8) : []
         NavigationStack {
             Form {
-                Section("Nom") {
+                Section {
                     TextField("Nom du chant", text: $draft.title)
+                        .focused($naming)
+                        .submitLabel(.done)
+                        .autocorrectionDisabled()
+                        .onSubmit { startTitle = draft.title }
+                    ForEach(suggestions) { suggestion in
+                        Button { adopt(suggestion) } label: { SuggestionRow(suggestion: suggestion) }
+                            .buttonStyle(.plain)
+                    }
+                } header: {
+                    Text("Nom")
+                } footer: {
+                    if !suggestions.isEmpty {
+                        Text("Déjà dans tes chants : touche-en un pour reprendre son nom, ses feuilles et ses textes. Les deux chants restent liés.")
+                    } else if let adopted {
+                        Text(adopted)
+                    }
                 }
                 Section {
                     Picker("Période", selection: $periodID) {
@@ -140,6 +162,7 @@ struct SongEditor: View {
                 guard !loaded, let song = library.song(songID), let pid = library.periodID(ofSong: songID) else { return }
                 draft = song
                 periodID = pid
+                startTitle = song.title
                 loaded = true
             }
             .onChange(of: draft) { _, _ in persist() }
@@ -216,6 +239,20 @@ struct SongEditor: View {
                      : "Chaque feuille ajoutée ici va aussi dans ces chants. Retirer une feuille ne la retire que d'ici.")
             }
         }
+    }
+
+    /// Takes the name of an existing chant, the texts this one lacks, and links the two (they share their sheets).
+    private func adopt(_ suggestion: Library.Suggestion) {
+        let gained = library.adopt(songID, from: suggestion.source.id)
+        guard let saved = library.song(songID) else { return }
+        draft = saved
+        startTitle = saved.title
+        naming = false
+        var parts: [String] = []
+        if gained.sheets > 0 { parts.append(gained.sheets == 1 ? "1 feuille" : "\(gained.sheets) feuilles") }
+        if gained.texts > 0 { parts.append(gained.texts == 1 ? "1 texte" : "\(gained.texts) textes") }
+        let what = parts.isEmpty ? "rien de nouveau à reprendre" : parts.joined(separator: " et ") + " repris"
+        adopted = "Lié avec \(suggestion.source.place) : \(what)."
     }
 
     /// Linking changes the sheets: take them back so that this screen does not overwrite them.

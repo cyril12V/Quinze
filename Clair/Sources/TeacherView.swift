@@ -70,7 +70,7 @@ struct TeacherView: View {
                 }
             }
         }
-        .sheet(item: $reading) { SafariView(url: $0).ignoresSafeArea() }
+        .sheet(item: $reading) { SafariView(url: $0, reader: false).ignoresSafeArea() }
         .onAppear {
             guard !started else { return }
             started = true

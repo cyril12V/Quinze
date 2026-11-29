@@ -124,6 +124,92 @@ struct AI: Sendable {
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    // MARK: Le fil
+
+    /// « Pourquoi ça compte », one short sentence for each article of the feed (same order).
+    func whyItMatters(_ articles: [Article]) async throws -> [String] {
+        let system = """
+        Tu es le prof de l'app Clair. Nous sommes le \(Self.today). Pour chaque info de la liste, écris UNE phrase \
+        de 25 mots au plus qui dit pourquoi elle compte ou ce qu'il faut comprendre, en français simple, sans répéter \
+        le titre. Neutre en politique. N'invente aucun fait : si le titre ne suffit pas, donne le contexte général.
+        Réponds uniquement par un tableau JSON de chaînes, dans le même ordre, sans texte autour.
+        """
+        let list = articles.enumerated().map { i, a in
+            "\(i + 1). \(a.title) (\(a.source))\(a.summary.isEmpty ? "" : " — \(a.summary.prefix(240))")"
+        }.joined(separator: "\n")
+        let text = try await complete(system: system, user: list, maxTokens: 900)
+        guard let start = text.firstIndex(of: "["), let end = text.lastIndex(of: "]"),
+              let data = String(text[start...end]).data(using: .utf8),
+              let lines = try? JSONDecoder().decode([String].self, from: data) else { throw Failure.unreadable }
+        return lines
+    }
+
+    // MARK: Mon épargne
+
+    private static let money = """
+    Tu accompagnes un épargnant débutant qui investit un peu chaque mois et veut comprendre ce qui se passe.
+    - Français simple, phrases courtes, chaque mot de finance expliqué.
+    - Tu décris et tu expliques : ce qui s'est passé, pourquoi le prix a bougé, ce qu'il faut surveiller. \
+    Tu ne dis jamais d'acheter, de vendre, de garder ou de changer les montants, et tu ne prédis pas les prix.
+    - N'invente aucun chiffre : utilise ceux fournis ou trouvés par tes recherches, avec leur date.
+    - Termine par une ligne en italique : *Ce n'est pas un conseil en investissement.*
+    """
+
+    struct Line: Sendable {
+        let holding: Holding
+        let history: PriceHistory?
+        let headlines: [String]
+    }
+
+    private static func describe(_ line: Line) -> String {
+        let h = line.holding
+        var text = "- \(h.name) (\(h.kind.single), \(h.symbol)), \(Int(h.amount)) € par mois"
+        if let p = line.history {
+            func pc(_ v: Double?) -> String { v.map { String(format: "%+.1f %%", $0) } ?? "?" }
+            text += " ; cours \(String(format: "%.2f", p.price)) \(p.currency) ; 1 jour \(pc(p.day)), 1 mois \(pc(p.change(days: 30))), 1 an \(pc(p.change(days: 365)))"
+        }
+        if !line.headlines.isEmpty { text += "\n  Dernières infos : " + line.headlines.prefix(3).joined(separator: " | ") }
+        return text
+    }
+
+    /// « Le point sur mon épargne » : what moved in the plan and why, line by line.
+    func planPoint(_ lines: [Line]) async throws -> String {
+        let system = """
+        Tu es le prof de l'app Clair. Nous sommes le \(Self.today).
+        \(Self.money)
+        Fais le point sur son plan d'épargne : d'abord 2 phrases sur l'ensemble (ce qui a bougé le plus, l'ambiance \
+        des marchés), puis pour chaque ligne une ligne de titre en gras (**Nom**) et 1 ou 2 phrases : comment elle a \
+        bougé et l'info qui l'explique, s'il y en a une. Finis par « **À surveiller** » : 2 ou 3 événements à venir \
+        qui comptent pour ces lignes (résultats d'entreprise, décisions des banques centrales…), s'ils sont connus.
+        """
+        let user = "Son plan, versé chaque mois :\n" + lines.map(Self.describe).joined(separator: "\n")
+        return try await completeSearching(system: system, user: user, maxTokens: 2200, searches: 2)
+    }
+
+    /// « Le point sur Apple » : what the company (or the fund, the crypto) does, what happened, what to watch.
+    func holdingPoint(_ line: Line) async throws -> String {
+        let system = """
+        Tu es le prof de l'app Clair. Nous sommes le \(Self.today).
+        \(Self.money)
+        Fais le point sur cette ligne de son épargne, avec ces parties en gras : **En deux mots** (ce que c'est, \
+        comment ça gagne de l'argent ou ce qui fait varier son prix), **Ce qui s'est passé** (les dernières semaines, \
+        avec les dates), **Pourquoi le prix a bougé**, **À surveiller** (prochains rendez-vous : résultats, annonces), \
+        **Les risques à comprendre**. Court : un écran et demi de téléphone. Cherche sur le web les infos récentes.
+        """
+        return try await completeSearching(system: system, user: Self.describe(line), maxTokens: 1800, searches: 3)
+    }
+
+    /// Searches the web when the key allows it, otherwise answers with what it has.
+    private func completeSearching(system: String, user: String, maxTokens: Int, searches: Int) async throws -> String {
+        do {
+            return try await complete(system: system, user: user, maxTokens: maxTokens, webSearch: searches)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+        } catch Failure.server(let message) where message.lowercased().contains("web") {
+            return try await complete(system: system, user: user, maxTokens: maxTokens)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+    }
+
     // MARK: Le prof (streaming, with web search)
 
     enum Event: Sendable {
@@ -232,11 +318,18 @@ struct AI: Sendable {
         return request
     }
 
-    private func complete(system: String, user: String, maxTokens: Int) async throws -> String {
-        let request = try request([
+    private func complete(system: String, user: String, maxTokens: Int, webSearch: Int = 0) async throws -> String {
+        var body: [String: Any] = [
             "model": Self.model, "max_tokens": maxTokens, "system": system,
             "messages": [["role": "user", "content": user]]
-        ])
+        ]
+        if webSearch > 0 {
+            body["tools"] = [[
+                "type": "web_search_20250305", "name": "web_search", "max_uses": webSearch,
+                "user_location": ["type": "approximate", "country": "FR", "timezone": "Europe/Paris"]
+            ]]
+        }
+        let request = try request(body)
         let result: (Data, URLResponse)
         do { result = try await URLSession.shared.data(for: request) } catch { throw Failure.network }
         let (data, response) = result

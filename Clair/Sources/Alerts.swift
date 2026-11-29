@@ -26,6 +26,12 @@ enum Alerts {
         set { defaults.set(newValue, forKey: "alerts.morningMinutes") }
     }
 
+    /// Alert when a line of the savings plan moves a lot in a day.
+    static var planMoves: Bool {
+        get { defaults.object(forKey: "alerts.plan") as? Bool ?? true }
+        set { defaults.set(newValue, forKey: "alerts.plan") }
+    }
+
     static let maxPerDay = 4
 
     // MARK: Permission and planning
@@ -86,6 +92,7 @@ enum Alerts {
         guard !articles.isEmpty else { return }
         let stories = News.stories(articles)
         if bigNews { await alert(big(stories, now: .now)) }
+        if planMoves { await watchPlan() }
         await planMornings(headlines: stories.prefix(3).map(\.lead.title))
     }
 
@@ -130,6 +137,26 @@ enum Alerts {
         content.userInfo = ["title": a.title, "summary": a.summary, "link": a.link.absoluteString, "source": a.source,
                             "date": a.date.timeIntervalSince1970, "image": a.image?.absoluteString ?? ""]
         try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "big-" + a.id, content: content, trigger: nil))
+    }
+
+    /// « Solana −9 % aujourd'hui » : once per line and per trading day, only for a move of the last hours.
+    static func watchPlan() async {
+        let plan = SavingsPlan.load()
+        let hour = Calendar.current.component(.hour, from: .now)
+        guard hour >= 8 && hour < 22 else { return }
+        for h in plan.holdings {
+            guard let q = await News.quote(h.symbol), Date.now.timeIntervalSince(q.time) < 6 * 3600,
+                  abs(q.change) >= h.kind.alertMove else { continue }
+            let key = "alerts.plan.\(h.symbol).\(q.time.formatted(.iso8601.year().month().day()))"
+            guard !defaults.bool(forKey: key) else { continue }
+            defaults.set(true, forKey: key)
+            let content = UNMutableNotificationContent()
+            content.title = "\(h.name) \(q.change >= 0 ? "+" : "−")\(String(format: "%.1f", abs(q.change))) % aujourd'hui"
+            content.body = "Une ligne de ton plan d'épargne bouge fort. Touche pour voir les infos qui l'expliquent."
+            content.sound = .default
+            content.userInfo = ["holding": h.id]
+            try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "plan-" + key, content: content, trigger: nil))
+        }
     }
 
     /// The article a notification points to.

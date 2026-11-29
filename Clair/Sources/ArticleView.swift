@@ -40,9 +40,15 @@ struct ArticleView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Button { reading = article.link } label: {
-                    Label("Lire l'article sur \(article.source)", systemImage: "safari")
-                        .font(.system(size: 15, weight: .semibold))
+                    Label("Lire l'article en entier", systemImage: "book")
+                        .font(.system(size: 16, weight: .bold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                        .background(Tint.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
+                Text("Il s'ouvre ici, en mode lecture, sur le site de \(article.source). Les articles réservés aux abonnés restent coupés.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Tint.muted)
 
                 Divider().overlay(Tint.line)
 

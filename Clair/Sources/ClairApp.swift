@@ -47,7 +47,13 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         let info = response.notification.request.content.userInfo
         let article = Alerts.article(from: info)
         let morning = info["morning"] as? Bool == true
+        let holdingID = info["holding"] as? String
         await MainActor.run {
+            if let holdingID {
+                Router.shared.tab = 2
+                Router.shared.holding = Store.shared.plan.holdings.first { $0.id == holdingID }
+                return
+            }
             Router.shared.tab = 0
             if let article { Router.shared.opened = article }
             if morning { Router.shared.opened = nil }
@@ -65,18 +71,27 @@ struct RootView: View {
             NavigationStack { TodayView() }
                 .tabItem { Label("Aujourd'hui", systemImage: "newspaper") }
                 .tag(0)
-            NavigationStack { RubricView(rubricID: "economy") }
-                .tabItem { Label("Économie", systemImage: "chart.line.uptrend.xyaxis") }
+            NavigationStack { FeedView() }
+                .tabItem { Label("Le fil", systemImage: "rectangle.stack") }
                 .tag(1)
+            NavigationStack { EconomyView() }
+                .tabItem { Label("Économie", systemImage: "chart.line.uptrend.xyaxis") }
+                .tag(2)
             NavigationStack { RubricView(rubricID: "politics") }
                 .tabItem { Label("Politique", systemImage: "building.columns") }
-                .tag(2)
-            NavigationStack { CompaniesView() }
-                .tabItem { Label("Entreprises", systemImage: "building.2") }
                 .tag(3)
             NavigationStack { TeacherView() }
                 .tabItem { Label("Le prof", systemImage: "graduationcap") }
                 .tag(4)
+        }
+        .sheet(item: $router.holding) { holding in
+            NavigationStack {
+                HoldingView(holding: holding)
+                    .navigationDestination(for: Article.self) { ArticleView(article: $0) }
+                    .toolbar {
+                        ToolbarItem(placement: .topBarLeading) { Button("Fermer") { router.holding = nil } }
+                    }
+            }
         }
         .sheet(item: $router.opened) { article in
             NavigationStack {

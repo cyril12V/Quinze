@@ -8,6 +8,7 @@ struct SettingsView: View {
     @State private var keyMessage: String?
     @State private var bigNews = Alerts.bigNews
     @State private var morning = Alerts.morning
+    @State private var planMoves = Alerts.planMoves
     @State private var morningTime = Calendar.current.date(bySettingHour: Alerts.morningMinutes / 60,
                                                            minute: Alerts.morningMinutes % 60, second: 0, of: .now) ?? .now
     @State private var allowed: Bool?
@@ -40,6 +41,7 @@ struct SettingsView: View {
                 Section {
                     Toggle("Alerte quand une grosse info tombe", isOn: $bigNews)
                     Toggle("Le point du matin", isOn: $morning)
+                    Toggle("Quand une ligne de mon épargne bouge fort", isOn: $planMoves)
                     if morning {
                         DatePicker("Heure", selection: $morningTime, displayedComponents: .hourAndMinute)
                     }
@@ -51,9 +53,10 @@ struct SettingsView: View {
                 } header: {
                     Text("Notifications")
                 } footer: {
-                    Text("Une grosse info, c'est un sujet nouveau repris par au moins quatre journaux en quelques heures (au plus 4 alertes par jour, jamais entre 22 h et 7 h). Sans serveur, l'iPhone regarde les infos quand iOS le permet : souvent plusieurs fois par heure, moins quand la batterie est faible.")
+                    Text("Épargne : une alerte par ligne et par jour quand elle bouge d'au moins 4 % (actions, ETF) ou 8 % (cryptos). Une grosse info, c'est un sujet nouveau repris par au moins quatre journaux en quelques heures (au plus 4 alertes par jour, jamais entre 22 h et 7 h). Sans serveur, l'iPhone regarde les infos quand iOS le permet : souvent plusieurs fois par heure, moins quand la batterie est faible.")
                 }
                 .onChange(of: bigNews) { _, v in Alerts.bigNews = v }
+                .onChange(of: planMoves) { _, v in Alerts.planMoves = v }
                 .onChange(of: morning) { _, v in Alerts.morning = v; replan() }
                 .onChange(of: morningTime) { _, v in
                     let c = Calendar.current.dateComponents([.hour, .minute], from: v)

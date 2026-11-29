@@ -19,6 +19,16 @@ final class Store {
     private(set) var words: [SavedTerm] = []
     private(set) var brief: (day: String, text: String)?
 
+    // Mon épargne
+    private(set) var plan: SavingsPlan = SavingsPlan.load()
+    private(set) var histories: [String: PriceHistory] = [:]
+    private(set) var planNews: [String: [Article]] = [:]
+    /// « Le point » written by Claude, per day: "plan" for the whole plan, else the holding id.
+    private(set) var points: [String: [String]] = [:]
+    /// « Pourquoi ça compte » of the feed, per article.
+    private(set) var whyItMatters: [String: String] = [:]
+    @ObservationIgnored private var asking: Set<String> = []
+
     /// The key is in the Keychain (asked once in the settings).
     var hasKey = Keychain.key() != nil
 
@@ -26,6 +36,117 @@ final class Store {
         explanations = Self.read([String: Explanation].self, "explications") ?? [:]
         words = Self.read([SavedTerm].self, "mots") ?? []
         if let saved = Self.read([String].self, "point"), saved.count == 2 { brief = (saved[0], saved[1]) }
+        points = Self.read([String: [String]].self, "points") ?? [:]
+        whyItMatters = Self.read([String: String].self, "pourquoi") ?? [:]
+        if !FileManager.default.fileExists(atPath: SavingsPlan.file.path) { plan.save() }
+    }
+
+    private static var today: String { Date.now.formatted(.iso8601.year().month().day()) }
+
+    // MARK: Mon épargne
+
+    /// Changes the plan and keeps it on the phone.
+    func updatePlan(_ change: (inout SavingsPlan) -> Void) {
+        change(&plan)
+        plan.save()
+    }
+
+    func refreshPlan(force: Bool = false) async {
+        guard !loading.contains("plan") else { return }
+        if !force, let last = updated["plan"], Date.now.timeIntervalSince(last) < 120 { return }
+        loading.insert("plan")
+        let holdings = plan.holdings
+        async let prices = News.histories(holdings.map(\.symbol))
+        let news = await withTaskGroup(of: (String, [Article]).self) { group in
+            for h in holdings {
+                group.addTask {
+                    let company = Company(id: h.id, name: h.name, query: h.query, symbol: h.symbol, about: h.about)
+                    return (h.id, await News.articles(about: company))
+                }
+            }
+            var out: [String: [Article]] = [:]
+            for await (id, list) in group { out[id] = list }
+            return out
+        }
+        let fresh = await prices
+        histories.merge(fresh) { _, new in new }
+        planNews.merge(news) { old, new in new.isEmpty ? old : new }
+        loading.remove("plan")
+        updated["plan"] = .now
+    }
+
+    func refreshHolding(_ holding: Holding) async {
+        guard !loading.contains(holding.id) else { return }
+        loading.insert(holding.id)
+        async let price = News.history(holding.symbol)
+        let company = Company(id: holding.id, name: holding.name, query: holding.query, symbol: holding.symbol, about: holding.about)
+        let list = await News.articles(about: company)
+        if let p = await price { histories[holding.symbol] = p }
+        if !list.isEmpty { planNews[holding.id] = list }
+        loading.remove(holding.id)
+    }
+
+    /// All the news of the plan, newest first, each with the line it is about.
+    var planFeed: [(holding: Holding, article: Article)] {
+        var seen = Set<String>()
+        var out: [(holding: Holding, article: Article)] = []
+        for h in plan.holdings {
+            for a in (planNews[h.id] ?? []).prefix(8) where seen.insert(a.id).inserted { out.append((h, a)) }
+        }
+        return out.sorted { $0.article.date > $1.article.date }
+    }
+
+    /// Average move of the day, each line weighted by its monthly amount.
+    var planDay: Double? {
+        let lines = plan.holdings.compactMap { h in histories[h.symbol]?.day.map { (h.amount, $0) } }
+        let weight = lines.reduce(0) { $0 + $1.0 }
+        guard weight > 0 else { return nil }
+        return lines.reduce(0) { $0 + $1.0 * $1.1 } / weight
+    }
+
+    func point(_ id: String) -> String? {
+        guard let saved = points[id], saved.count == 2, saved[0] == Self.today else { return nil }
+        return saved[1]
+    }
+
+    private func line(_ h: Holding) -> AI.Line {
+        AI.Line(holding: h, history: histories[h.symbol], headlines: (planNews[h.id] ?? []).prefix(3).map(\.title))
+    }
+
+    func makePlanPoint(again: Bool = false) async throws -> String {
+        if !again, let done = point("plan") { return done }
+        guard let ai = AI() else { throw AI.Failure.noKey }
+        if histories.isEmpty || planNews.isEmpty { await refreshPlan(force: true) }
+        let text = try await ai.planPoint(plan.holdings.map(line))
+        points["plan"] = [Self.today, text]
+        Self.write(points, "points")
+        return text
+    }
+
+    func makeHoldingPoint(_ h: Holding, again: Bool = false) async throws -> String {
+        if !again, let done = point(h.id) { return done }
+        guard let ai = AI() else { throw AI.Failure.noKey }
+        let text = try await ai.holdingPoint(line(h))
+        points[h.id] = [Self.today, text]
+        Self.write(points, "points")
+        return text
+    }
+
+    // MARK: Le fil
+
+    /// Asks Claude for the « pourquoi ça compte » of the next articles of the feed (by five, once each).
+    func explainBriefly(_ articles: [Article]) async {
+        let missing = articles.filter { whyItMatters[$0.id] == nil && !asking.contains($0.id) }
+        guard !missing.isEmpty, let ai = AI() else { return }
+        let batch = Array(missing.prefix(5))
+        batch.forEach { asking.insert($0.id) }
+        defer { batch.forEach { asking.remove($0.id) } }
+        guard let lines = try? await ai.whyItMatters(batch) else { return }
+        for (a, line) in zip(batch, lines) where !line.isEmpty { whyItMatters[a.id] = line }
+        if whyItMatters.count > 600 {
+            whyItMatters = Dictionary(uniqueKeysWithValues: whyItMatters.suffix(400).map { ($0.key, $0.value) })
+        }
+        Self.write(whyItMatters, "pourquoi")
     }
 
     // MARK: Live news
@@ -153,4 +274,6 @@ final class Router {
     static let shared = Router()
     var tab = 0
     var opened: Article?
+    /// A line of the plan, opened from an alert.
+    var holding: Holding?
 }

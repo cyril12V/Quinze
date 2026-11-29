@@ -188,11 +188,16 @@ struct Written: View {
 
 // MARK: - Safari
 
+/// The page in Safari, inside the app, opened directly in reading mode when the site allows it
+/// (the whole text, without ads or menus).
 struct SafariView: UIViewControllerRepresentable {
     let url: URL
+    var reader = true
 
     func makeUIViewController(context: Context) -> SFSafariViewController {
-        let controller = SFSafariViewController(url: url)
+        let configuration = SFSafariViewController.Configuration()
+        configuration.entersReaderIfAvailable = reader
+        let controller = SFSafariViewController(url: url, configuration: configuration)
         controller.preferredControlTintColor = UIColor(Tint.accent)
         return controller
     }

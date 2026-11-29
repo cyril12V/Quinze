@@ -15,7 +15,7 @@ enum News {
         return URLSession(configuration: configuration)
     }()
 
-    private static func data(_ url: URL) async -> Data? {
+    static func fetch(_ url: URL) async -> Data? {
         guard let (data, response) = try? await session.data(from: url),
               let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { return nil }
         return data
@@ -34,7 +34,7 @@ enum News {
     }
 
     static func articles(of feed: Feed) async -> [Article] {
-        guard let data = await data(feed.url) else { return [] }
+        guard let data = await fetch(feed.url) else { return [] }
         let list = RSS.parse(data, defaultSource: feed.name, google: feed.google == true)
         return feed.trusted == true ? list.filter { trusted($0.source) } : list
     }
@@ -127,7 +127,7 @@ enum News {
     static func quote(_ symbol: String) async -> Quote? {
         let encoded = symbol.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: ".-="))) ?? symbol
         guard let url = URL(string: "https://query1.finance.yahoo.com/v8/finance/chart/\(encoded)?range=1d&interval=15m"),
-              let data = await data(url),
+              let data = await fetch(url),
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let chart = json["chart"] as? [String: Any],
               let result = (chart["result"] as? [[String: Any]])?.first,
@@ -161,7 +161,7 @@ enum News {
         let c = Calendar.current.dateComponents([.month, .day], from: date)
         let path = String(format: "%02d/%02d", c.month ?? 1, c.day ?? 1)
         guard let url = URL(string: "https://fr.wikipedia.org/api/rest_v1/feed/onthisday/selected/\(path)"),
-              let data = await data(url),
+              let data = await fetch(url),
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let selected = json["selected"] as? [[String: Any]] else { return [] }
         return selected.compactMap { item in

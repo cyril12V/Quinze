@@ -1,0 +1,19 @@
+name: Graphi — vérifier le contenu et le parcours
+on:
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Le contenu est valide et à jour
+        run: |
+          cp Graphi/Resources/bible.json /tmp/bible-commit.json
+          python3 tools/graphi/build.py --stats
+          cmp -s Graphi/Resources/bible.json /tmp/bible-commit.json || { echo "bible.json n'est pas à jour : relance tools/graphi/build.py"; exit 1; }
+      - name: Le code de l'app fait tout le parcours
+        run: |
+          mkdir -p build
+          swiftc -parse-as-library -swift-version 6 Graphi/Sources/Model.swift Graphi/Sources/Store.swift Graphi/Sources/Quiz.swift tools/graphi/selftest.swift -o build/selftest
+          cp Graphi/Resources/bible.json build/
+          cd build && ./selftest

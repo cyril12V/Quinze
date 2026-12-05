@@ -67,7 +67,7 @@ fi
 
 # Quelle app : Quinze (par défaut) ou Nofri (variable APP).
 APP="${APP:-Quinze}"
-case "$APP" in Quinze|Nofri|Hazzat|Clair) ;; *) trap - ERR; fail "APP doit valoir Quinze, Nofri, Hazzat ou Clair" ;; esac
+case "$APP" in Quinze|Nofri|Hazzat|Clair|Graphi) ;; *) trap - ERR; fail "APP doit valoir Quinze, Nofri, Hazzat, Clair ou Graphi" ;; esac
 export APP
 echo "App compilée : $APP"
 

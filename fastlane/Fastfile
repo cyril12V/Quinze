@@ -50,6 +50,7 @@ platform :ios do
       }
     end
     targets = { "#{prefix}.clair" => ["Clair", []] } if ENV["APP"].to_s == "Clair"
+    targets = { "#{prefix}.graphi" => ["Graphi", []] } if ENV["APP"].to_s == "Graphi"
     if ENV["APP"].to_s == "Hazzat"
       targets = {
         "#{prefix}.hazzat" => ["Hazzat", []],

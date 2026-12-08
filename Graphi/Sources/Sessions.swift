@@ -357,10 +357,14 @@ struct QuizView: View {
                 if let feedback = run.feedback {
                     feedbackPanel(item, feedback: feedback)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
+                } else if case .order(let items, _) = item.kind {
+                    orderBar(items)
                 }
             }
         }
         .screenBackground()
+        // A new question always starts with nothing placed (also when a missed one comes back).
+        .onChange(of: run.position) { _, _ in placed = [] }
         .animation(.easeOut(duration: 0.2), value: run.feedback == nil)
         .confirmationDialog("Arrêter ?", isPresented: $confirmClose, titleVisibility: .visible) {
             Button("Arrêter", role: .destructive, action: onClose)
@@ -451,12 +455,13 @@ struct QuizView: View {
 
     private func ordering(items: [String], shuffled: [String]) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Touche les éléments dans l'ordre, du premier au dernier.")
+            Text("Touche les éléments du premier au dernier. Touche un élément placé pour le retirer.")
                 .font(Typo.caption).foregroundStyle(Palette.muted)
+                .fixedSize(horizontal: false, vertical: true)
             VStack(spacing: 8) {
                 ForEach(Array(placed.enumerated()), id: \.offset) { index, text in
                     Button {
-                        if run.feedback == nil { placed.remove(at: index) }
+                        if run.feedback == nil, placed.indices.contains(index) { placed.remove(at: index) }
                     } label: {
                         HStack(spacing: 12) {
                             Text("\(index + 1)")
@@ -476,10 +481,12 @@ struct QuizView: View {
                 }
             }
             let remaining = shuffled.filter { !placed.contains($0) }
-            if !remaining.isEmpty {
+            if !remaining.isEmpty && run.feedback == nil {
                 FlowLayout(spacing: 8) {
                     ForEach(remaining, id: \.self) { text in
-                        Button { placed.append(text) } label: {
+                        Button {
+                            if !placed.contains(text) { placed.append(text) }
+                        } label: {
                             Text(text)
                                 .font(.system(size: 15, weight: .semibold))
                                 .foregroundStyle(Palette.accent)
@@ -489,11 +496,35 @@ struct QuizView: View {
                         .buttonStyle(.plain)
                     }
                 }
-            } else if run.feedback == nil {
-                PrimaryButton(title: "Valider", icon: "checkmark") { run.submitOrder(placed) }
             }
         }
-        .onChange(of: run.position) { _, _ in placed = [] }
+    }
+
+    /// Fixed at the bottom of the screen, so it is always there: « Valider » once everything is placed.
+    private func orderBar(_ items: [String]) -> some View {
+        let left = items.count - placed.filter { items.contains($0) }.count
+        return HStack(spacing: 10) {
+            if !placed.isEmpty {
+                Button { placed = [] } label: {
+                    Image(systemName: "arrow.counterclockwise")
+                        .font(.system(size: 17, weight: .bold))
+                        .foregroundStyle(Palette.accent)
+                        .frame(width: 54, height: 54)
+                        .background(Palette.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Tout retirer")
+            }
+            PrimaryButton(title: left == 0 ? "Valider" : "Encore \(left) à placer",
+                          icon: left == 0 ? "checkmark" : nil,
+                          color: left == 0 ? Palette.accent : Palette.muted.opacity(0.45)) {
+                if left == 0 { run.submitOrder(placed.filter { items.contains($0) }) }
+            }
+            .disabled(left != 0)
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 12)
+        .background(Palette.background.ignoresSafeArea(edges: .bottom))
     }
 
     private func orderColor(index: Int, items: [String]) -> Color {

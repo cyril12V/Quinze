@@ -2,13 +2,15 @@ import WidgetKit
 import SwiftUI
 import LearningCore
 
-/// Lock-screen widgets of Nofri:
+/// Widgets of Nofri:
+/// - « Carte du moment » (home screen and lock screen) : one question to answer right in the widget (CardWidget.swift);
 /// - « Aujourd'hui dans l'Église » : Coptic date, Adam or Watos day, fast (rectangular and inline);
 /// - « À retenir » : one key fact of the lessons already validated, a new one every hour (rectangular);
 /// - « Série » : days in a row, and whether today's lesson is done (circular).
 @main
 struct NofriWidgetBundle: WidgetBundle {
     var body: some Widget {
+        CardWidget()
         TodayInChurchWidget()
         KeyFactWidget()
         StreakWidget()

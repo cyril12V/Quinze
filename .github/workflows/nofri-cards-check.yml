@@ -1,0 +1,18 @@
+name: Nofri — vérifier les cartes du widget
+on:
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Les cartes sont valides et à jour
+        run: |
+          cp Nofri/Sources/Shared/FlashDeck.swift /tmp/deck-commit.swift
+          python3 tools/nofri/build_cards.py --stats
+          cmp -s Nofri/Sources/Shared/FlashDeck.swift /tmp/deck-commit.swift || { echo "FlashDeck.swift n'est pas à jour : relance tools/nofri/build_cards.py"; exit 1; }
+      - name: Le moteur de répétition sur 40 jours
+        run: |
+          mkdir -p build
+          swiftc -parse-as-library -swift-version 6 Shared/AppGroup.swift Nofri/Sources/Shared/NofriWidgetData.swift Nofri/Sources/Shared/Flashcards.swift Nofri/Sources/Shared/FlashDeck.swift tools/nofri/selftest_cards.swift -o build/cards-selftest
+          ./build/cards-selftest

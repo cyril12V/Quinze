@@ -5,6 +5,8 @@ import LearningCore
 struct NofriTabView: View {
     @Environment(AppEnvironment.self) private var env
     @State private var tab: Tab = .home
+    /// Opened by a touch on the « Carte du moment » widget (nofri://cartes).
+    @State private var showCards = false
 
     enum Tab: String, CaseIterable, Identifiable {
         case home, path, course, collection, progress
@@ -47,6 +49,12 @@ struct NofriTabView: View {
         .onAppear {
             if env.study.focusSubject != .church { env.study.focusSubject = .church }
         }
+        .onOpenURL { url in
+            guard url.scheme == "nofri", url.host == "cartes" else { return }
+            tab = .home
+            showCards = true
+        }
+        .sheet(isPresented: $showCards) { NofriCardsView() }
     }
 
     private var bottomNav: some View {

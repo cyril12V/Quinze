@@ -20,6 +20,8 @@ struct HomeView: View {
     @State private var infoMessage: String? = nil
     #if NOFRI
     @State private var showLadder = false
+    /// « Les cartes » : every card of the « carte du moment », and how to put the widget on the home screen.
+    @State private var showCards = false
     /// The run in progress is the daily challenge (it is marked done when it is finished).
     @State private var challengeRunning = false
     @State private var collectionCount: (unlocked: Int, total: Int) = (0, 0)
@@ -66,6 +68,7 @@ struct HomeView: View {
         }
         #if NOFRI
         .sheet(isPresented: $showLadder) { NofriLadderSheet(points: env.nofriPoints) }
+        .sheet(isPresented: $showCards) { NofriCardsView() }
         #endif
         .task { await reload() }
         .onChange(of: scenePhase) { _, newPhase in
@@ -95,6 +98,8 @@ struct HomeView: View {
                 .qAppear(0)
             TodayInChurchCard(date: .now)
                 .qAppear(1)
+            NofriCardOfTheMoment(onOpenAll: { showCards = true })
+                .qAppear(2)
             NofriGameStrip(points: env.nofriPoints, streakDays: env.study.today.streakDays) { showLadder = true }
                 .qAppear(2)
             NofriShortcuts(challengeDone: env.challengeDoneToday,
